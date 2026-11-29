@@ -1,0 +1,82 @@
+name: Build Nokia 8.1 Docker Kernel
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential ccache curl flex git libelf-dev libncurses5-dev libssl-dev lz4 python3 python-is-python3 unzip zip cpio rsync
+
+      - name: Clone kernel & toolchains
+        run: |
+          git clone --depth=1 -b lineage-22.2 https://github.com/jh46/android_kernel_nokia_sdm710.git kernel
+          git clone --depth=1 https://github.com/LineageOS/android_prebuilts_clang_kernel_linux-x86_clang-r416183b.git clang
+          git clone --depth=1 https://github.com/LineageOS/android_prebuilts_gcc_linux-x86_aarch64_aarch64-linux-android-4.9.git gcc64
+          git clone --depth=1 https://github.com/LineageOS/android_prebuilts_gcc_linux-x86_arm_arm-linux-androideabi-4.9.git gcc32
+
+      - name: Enable Docker kernel options
+        run: |
+          cat << 'EOF' >> kernel/arch/arm64/configs/pnx-perf_defconfig
+          CONFIG_NAMESPACES=y
+          CONFIG_NET_NS=y
+          CONFIG_PID_NS=y
+          CONFIG_IPC_NS=y
+          CONFIG_UTS_NS=y
+          CONFIG_USER_NS=y
+          CONFIG_CGROUPS=y
+          CONFIG_CGROUP_CPUACCT=y
+          CONFIG_CGROUP_DEVICE=y
+          CONFIG_CGROUP_FREEZER=y
+          CONFIG_CGROUP_SCHED=y
+          CONFIG_CPUSETS=y
+          CONFIG_MEMCG=y
+          CONFIG_MEMCG_SWAP=y
+          CONFIG_CGROUP_PIDS=y
+          CONFIG_CGROUP_NET_PRIO=y
+          CONFIG_CGROUP_NET_CLASSID=y
+          CONFIG_BLK_CGROUP=y
+          CONFIG_CFS_BANDWIDTH=y
+          CONFIG_FAIR_GROUP_SCHED=y
+          CONFIG_KEYS=y
+          CONFIG_VETH=y
+          CONFIG_BRIDGE=y
+          CONFIG_BRIDGE_NETFILTER=y
+          CONFIG_IP_NF_FILTER=y
+          CONFIG_IP_NF_NAT=y
+          CONFIG_IP_NF_TARGET_MASQUERADE=y
+          CONFIG_NETFILTER_XT_MATCH_ADDRTYPE=y
+          CONFIG_NETFILTER_XT_MATCH_CONNTRACK=y
+          CONFIG_NETFILTER_XT_MATCH_IPVS=y
+          CONFIG_NF_NAT=y
+          CONFIG_NF_NAT_IPV4=y
+          CONFIG_POSIX_MQUEUE=y
+          CONFIG_OVERLAY_FS=y
+          CONFIG_EXT4_FS_SECURITY=y
+          CONFIG_SECCOMP=y
+          CONFIG_SECCOMP_FILTER=y
+          CONFIG_DEVPTS_MULTIPLE_INSTANCES=y
+          CONFIG_MACVLAN=y
+          CONFIG_DUMMY=y
+          EOF
+
+      - name: Configure & Build Image.gz-dtb
+        run: |
+          export PATH="C:\Users\43888\AppData\Local\Programs\antigravity/clang/bin:C:\Users\43888\AppData\Local\Programs\antigravity/gcc64/bin:C:\Users\43888\AppData\Local\Programs\antigravity/gcc32/bin:"
+          cd kernel
+          make O=out ARCH=arm64 pnx-perf_defconfig
+          make -j O=out ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-android- CROSS_COMPILE_ARM32=arm-linux-androideabi- HOSTCFLAGS="-fuse-ld=lld -Wno-unused-command-line-argument" Image.gz-dtb
+
+      - name: Upload kernel artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nokia81-docker-Image.gz-dtb
+          path: |
+            kernel/out/arch/arm64/boot/Image.gz-dtb
+            kernel/out/.config
