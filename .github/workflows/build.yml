@@ -23,7 +23,7 @@ jobs:
 
       - name: Enable Docker kernel options
         run: |
-          cat << 'EOF' >> kernel/arch/arm64/configs/pnx-perf_defconfig
+          cat << 'EOF' | sed 's/^[[:space:]]*//' >> kernel/arch/arm64/configs/pnx-perf_defconfig
           CONFIG_NAMESPACES=y
           CONFIG_NET_NS=y
           CONFIG_PID_NS=y
@@ -68,10 +68,10 @@ jobs:
 
       - name: Configure & Build Image.gz-dtb
         run: |
-          export PATH="C:\Users\43888\AppData\Local\Programs\antigravity/clang/bin:C:\Users\43888\AppData\Local\Programs\antigravity/gcc64/bin:C:\Users\43888\AppData\Local\Programs\antigravity/gcc32/bin:"
+          export PATH="$PWD/clang/bin:$PWD/gcc64/bin:$PWD/gcc32/bin:$PATH"
           cd kernel
           make O=out ARCH=arm64 pnx-perf_defconfig
-          make -j O=out ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-android- CROSS_COMPILE_ARM32=arm-linux-androideabi- HOSTCFLAGS="-fuse-ld=lld -Wno-unused-command-line-argument" Image.gz-dtb
+          make -j$(nproc) O=out ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-android- CROSS_COMPILE_ARM32=arm-linux-androideabi- HOSTCFLAGS="-fuse-ld=lld -Wno-unused-command-line-argument" Image.gz-dtb
 
       - name: Upload kernel artifact
         uses: actions/upload-artifact@v4
